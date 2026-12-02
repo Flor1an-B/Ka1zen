@@ -1,0 +1,71 @@
+name: Bug report
+description: Something doesn't work as expected in Ka1zen
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. The more precise the report, the faster it can be fixed.
+
+        **Please don't paste API keys, private documents or personal data.**
+        Found a security issue? Use [private reporting](https://github.com/Flor1an-B/Ka1zen/security/advisories/new) instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Ka1zen version
+      description: "Ka1zen → About"
+      placeholder: "0.6.13"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac
+      description: macOS version, chip and memory
+      placeholder: "macOS 15.2, M3 Pro, 36 GB"
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      description: Which engine was running the model?
+      options:
+        - MLX (mlx-vlm / mlx-lm)
+        - GGUF (llama.cpp)
+        - Image generation (mflux)
+        - Not sure / not related to a model
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The model you were using, if any
+      placeholder: "mlx-community/gemma-4-e4b-it-8bit"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+  - type: textarea
+    id: runtime-health
+    attributes:
+      label: Runtime Health
+      description: |
+        Open Settings → System Models → Prerequisites → Update and copy the list of package versions shown at the top of the sheet. It makes version problems much easier to spot.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Error messages, relevant logs, screenshots (drag and drop works).

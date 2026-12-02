@@ -6,16 +6,18 @@ Only the latest released version of Ka1zen receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.3.x | ✅ |
-| < 0.3 | ❌ |
+| Latest release | ✅ |
+| Older releases | ❌ |
 
 ## Reporting a vulnerability
 
 If you believe you have found a security issue in Ka1zen — whether in the app itself, in the API Relay proxy, in the way documents are handled for RAG, or anywhere else — please report it **privately**.
 
-**Do not open a public GitHub issue.** Instead:
+**Do not open a public GitHub issue.** Instead, use either private channel:
 
-📧 **florian.bertaux@gmail.com**
+- **GitHub private reporting (preferred):** the repository's **Security** tab → **Report a vulnerability** ([open the form](https://github.com/Flor1an-B/Ka1zen/security/advisories/new)).
+- 📧 **florian.bertaux@gmail.com**
+
 
 Please include:
 

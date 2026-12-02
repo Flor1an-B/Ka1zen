@@ -1,0 +1,7 @@
+contact_links:
+  - name: Question or help
+    url: https://github.com/Flor1an-B/Ka1zen/discussions
+    about: Ask how to use Ka1zen, share your setup, or talk about ideas
+  - name: Security vulnerability
+    url: https://github.com/Flor1an-B/Ka1zen/security/advisories/new
+    about: Report it privately. Please don't open a public issue
