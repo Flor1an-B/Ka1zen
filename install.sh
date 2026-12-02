@@ -116,7 +116,10 @@ info "Upgrading pip"
 #     as the existing mflux exclusion) so this doesn't surface as a
 #     misleading "fix me" warning.
 #
-# `mflux` stays UNPINNED ON PURPOSE — tried pinning it to 0.20.0 on
+# `mflux` is pinned at EXACTLY 0.17.5 (since 2026-12-02; it was unpinned before,
+# which resolved to the newest mflux — 0.24.0 + torch 2.15.0 — on a fresh
+# machine, unlike the validated prod 0.17.5 + torch 2.12.0). History of why it
+# must not go PAST 0.17.5: tried pinning it to 0.20.0 on
 # 2026-09-23 to silence its cosmetic `pip check` conflict with `mlx` (it
 # declares `mlx<0.32.0`, which Ka1zen's `mlx==0.32.x` pin always trips —
 # harmless, since `ImageGenerationTool` actually runs the separate
@@ -151,16 +154,68 @@ info "Upgrading pip"
 # breaking changes for this stack (checked both 2.3.0 and 2.4.0 release
 # notes — Buckets, CLI extensions, inference-client fixes, nothing affecting
 # transformers/tokenizers/mlx-vlm compatibility).
+#
+# **2026-12-02: mlx-vlm 0.7.11 → 0.8.2, mlx 0.32.4 → 0.32.5, transformers
+# 5.19.0 → 5.25.0, huggingface-hub 2.4.0 → 2.5.0, datasets 5.1.0 → 5.2.0
+# (mlx-lm 0.32.2 and tokenizers 0.23.3 are already the latest).** Same-machine
+# A/B against the previous pins on real weights (isolated venv + a pip
+# dry-run against the real prod Python.framework): Qwen3.6-35B-A3B-8bit
+# baseline 102.6 → 101.7 t/s and +MTP 121.2 → 117.9 (acceptance 81% → 78%,
+# within noise); Gemma-4-12B dense +MTP 67.8 → 70.2; Gemma-4-E4B +MTP
+# 111.3 → 130.2; the `mlx_lm.server` path 88.0 → 88.2; tool-calls, 2-turn
+# recall, a 7.7k-token needle recall and the thinking split all clean (0 CJK,
+# no leaked special tokens). **mlx-vlm 0.8.x behaviour change Ka1zen had to
+# adapt to:** the model is now preloaded in the BACKGROUND — the HTTP server
+# answers GET /v1/models immediately but every POST gets `503 model_loading`
+# until `/health` reports `preload_in_progress: false` (0.7.x only bound its
+# port once loaded). Without the matching wait in
+# `ModelLauncher.pollUntilReady` the first message after a launch would fail:
+# do NOT revert it. Transitive bumps seen on the real prod install: mlx-audio
+# 0.6.3 → 0.6.9, filelock 3.29 → 4.3.2, fsspec 2026.2 → 2026.9, plus
+# anyio/certifi/urllib3/typing_extensions patch levels; new: kernels, tomlkit.
+# **mlx-audio is now pinned explicitly**: 0.6.3 hard-requires `mlx==0.32.4`, so
+# riding along transitively would leave a fresh `pip check` conflict against
+# the mlx 0.32.5 pin below (0.6.9 only needs mlx>=0.32.4).
+#
+# **2026-12-02: `mflux` now installs FIRST (it used to run after the pins).**
+# mflux (0.17.5 as much as the later ones) caps `huggingface-hub<2.0` and
+# `mlx<0.32`; run AFTER the pins it silently downgraded huggingface-hub
+# 2.5.0 → 1.33.0 and transformers 5.25.0 → 5.24.1 (and mlx → 0.31.2, which the
+# last line then repaired — hub/transformers were never repaired). Installing
+# it first lets every exact pin below overwrite whatever it dragged in; pip
+# only prints the already-accepted cosmetic `mflux requires …<2.0` warning.
+#
+# **2026-12-02: `pydantic`, `pydantic-core` and `numpy` are pinned too.** They are
+# in Ka1zen's validated set (DependencyManifest → Runtime Health) but used to
+# float: a fresh install resolved numpy 2.5.5 against the validated 2.4.6, so the
+# Runtime Health panel showed "drift" for a brand-new user. The in-app "Update"
+# installs this exact list in this exact order (DependencyManifest.installPlan);
+# bench/check_pins.py fails if the two ever differ.
+#
+# **2026-12-02: `torch` is pinned to 2.12.0 (installed just before mflux).** It is in
+# this environment only because mflux requires it (`torch>=2.8`, open-ended), yet
+# importing mlx_vlm or mlx_lm.server loads it INTO the server process — so its version
+# matters. Unpinned, a fresh install floated to the newest (2.15.0 today) while the
+# validated machine ran 2.12.0 for months; a torch 2.14 + mflux 0.20.0 pair once made
+# `import mlx_vlm` crash intermittently (cause never isolated). 2.15.0 tested clean
+# (50/50 cold imports, 8/8 cold server launches, full suite, same speed as 2.12.0) but
+# is not the one with the track record. Installed BEFORE mflux so mflux finds it
+# already satisfied instead of fetching the newest.
 PACKAGES=(
+    "torch==2.12.0" # pinned, and BEFORE mflux (see note above)
+    "mflux==0.17.5" # right after torch, before every other pin — its hub<2 / mlx<0.32 caps must not override them; never past 0.17.5 (see note above)
     "mlx-lm==0.32.2"
-    "mlx-vlm==0.7.11"
-    "transformers==5.19.0"
+    "mlx-vlm==0.8.2"
+    "transformers==5.25.0"
     "tokenizers==0.23.3"
-    "datasets==5.1.0"
-    "huggingface-hub==2.4.0"
+    "datasets==5.2.0"
+    "huggingface-hub==2.5.0"
     "hf-transfer==0.1.9"
-    "mflux"
-    "mlx==0.32.4"   # MUST stay last — guards against any mflux mlx-downgrade (see note above)
+    "mlx-audio==0.6.9"
+    "pydantic==2.13.4"
+    "pydantic-core==2.46.4"
+    "numpy==2.4.6"
+    "mlx==0.32.5"   # MUST stay last — guards against any mlx drift from the installs above (see note above)
 )
 
 for pkg in "${PACKAGES[@]}"; do
@@ -180,12 +235,17 @@ done
 # `brew upgrade` can't change the version Ka1zen runs. The release tarball is
 # self-contained (dylibs via @loader_path). Falls back to Homebrew if the
 # download fails.
-LLAMA_BUILD="b12005"
+LLAMA_BUILD="b12921"
+# SHA-256 of llama-${LLAMA_BUILD}-bin-macos-arm64.tar.gz — equals the `digest` GitHub
+# publishes for that release asset (checked 2026-12-02). A mismatch is treated as a
+# failed download (falls back to Homebrew below) instead of running an unverified binary.
+LLAMA_SHA256="426a9bceb1570d1f7c9022ddba56f33d0ac0d3e8299eb8ddf4cf78f093b8fbde"
 LLAMA_DEST="$HOME/Library/Application Support/Ka1zen/llama"
 LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-bin-macos-arm64.tar.gz"
 info "Installing llama.cpp ${LLAMA_BUILD} (GGUF backend, pinned)"
 LLAMA_TMP="$(mktemp -d)"
 if curl -fsSL -o "$LLAMA_TMP/llama.tar.gz" "$LLAMA_URL" \
+   && [ "$(shasum -a 256 "$LLAMA_TMP/llama.tar.gz" | awk '{print $1}')" = "$LLAMA_SHA256" ] \
    && tar xzf "$LLAMA_TMP/llama.tar.gz" -C "$LLAMA_TMP" 2>/dev/null \
    && LLAMA_BIN="$(find "$LLAMA_TMP" -name llama-server -type f | head -1)" \
    && [ -n "$LLAMA_BIN" ]; then
@@ -196,7 +256,7 @@ if curl -fsSL -o "$LLAMA_TMP/llama.tar.gz" "$LLAMA_URL" \
     codesign --force --sign - "$LLAMA_DEST"/*.dylib "$LLAMA_DEST/llama-server" 2>/dev/null || true
     echo "  ${GREEN}✓${RESET} llama-server pinned ${LLAMA_BUILD} → ${LLAMA_DEST}"
 else
-    warn "Could not fetch pinned llama.cpp ${LLAMA_BUILD}; falling back to Homebrew."
+    warn "Could not fetch (or verify) pinned llama.cpp ${LLAMA_BUILD}; falling back to Homebrew."
     if command -v brew >/dev/null 2>&1; then
         brew install llama.cpp || warn "llama.cpp install failed — GGUF models won't run until you run: brew install llama.cpp"
     else

@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/platform-macOS%2015%2B-blue" alt="macOS 15+">
   <img src="https://img.shields.io/badge/architecture-Apple%20Silicon-black" alt="Apple Silicon">
-  <img src="https://img.shields.io/badge/version-0.6.12-orange" alt="Version 0.6.12">
+  <img src="https://img.shields.io/badge/version-0.6.13-orange" alt="Version 0.6.13">
   <img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-green" alt="PolyForm Noncommercial">
 </p>
 
@@ -131,7 +131,7 @@ cd ~/Downloads/Ka1zen-main   # or wherever you unzipped/cloned it
 ./install.sh
 ```
 
-The script installs `mlx-lm`, `mlx-vlm`, `huggingface-hub`, `hf-transfer` and `mflux` into your Python 3.14 — all at the exact versions Ka1zen is tested against — and downloads a pinned **llama.cpp** build (the GGUF backend).
+The script installs `mlx-lm`, `mlx-vlm`, `huggingface-hub`, `hf-transfer` and `mflux` into your Python 3.14 — all at the exact versions Ka1zen is tested against — and downloads a pinned, SHA-256-verified **llama.cpp** build (the GGUF backend).
 
 > **GGUF backend.** GGUF models run through llama.cpp's `llama-server`. `install.sh` downloads a pinned, self-contained build into `~/Library/Application Support/Ka1zen/llama/` — **no Homebrew required** (it only falls back to `brew install llama.cpp` if that download fails). You can also install or upgrade it later from **Settings → Runtime Health**. MLX models run without it; you're only prompted for llama.cpp the first time you load a GGUF model.
 
@@ -139,17 +139,23 @@ The script installs `mlx-lm`, `mlx-vlm`, `huggingface-hub`, `hf-transfer` and `m
 <summary>Manual install (if you prefer)</summary>
 
 ```bash
-# Pinned to the versions Ka1zen is tested against:
+# Two commands, in this order (install.sh does the same). mflux goes FIRST because
+# it caps huggingface-hub<2.0 and mlx<0.32: installed after the pins it would
+# silently downgrade huggingface-hub and transformers, and in ONE combined
+# command pip would instead backtrack to an ancient mflux (0.2.1). Installed
+# first, the exact pins below override whatever it dragged in (pip prints a
+# harmless "mflux requires huggingface-hub<2.0" warning at the end). torch is
+# pinned in the same call (mflux only asks for torch>=2.8, so it would otherwise
+# float to the newest) — it is loaded inside the model servers, so its version matters.
+/Library/Frameworks/Python.framework/Versions/3.14/bin/pip3 install torch==2.12.0 mflux==0.17.5
+# Pinned to the versions Ka1zen is tested against (mlx last: mlx-vlm 0.8.2 needs >= 0.32.4):
 /Library/Frameworks/Python.framework/Versions/3.14/bin/pip3 install \
-  mlx-lm==0.32.2 mlx-vlm==0.7.11 transformers==5.19.0 tokenizers==0.23.3 datasets==5.1.0 \
-  huggingface-hub==2.4.0 hf_transfer==0.1.9 mflux mlx==0.32.4
-# mlx==0.32.4 goes LAST on purpose: mflux caps mlx<0.32.0 (until you separately
-# upgrade it — pip won't do that for an unpinned "mflux" on its own) and would
-# otherwise downgrade it, breaking mlx-vlm 0.7.11 (which needs 0.32.4). The
-# trailing pin forces mlx back to 0.32.4 (mflux still runs fine on it; pip
-# prints a harmless warning). Don't pin mflux past 0.17.5 here without first
-# checking `import mlx_vlm` stays crash-free — a 0.20.0 attempt transitively
-# bumped torch and made mlx_vlm segfault intermittently in the same process.
+  mlx-lm==0.32.2 mlx-vlm==0.8.2 transformers==5.25.0 tokenizers==0.23.3 datasets==5.2.0 \
+  huggingface-hub==2.5.0 hf_transfer==0.1.9 mlx-audio==0.6.9 \
+  pydantic==2.13.4 pydantic-core==2.46.4 numpy==2.4.6 mlx==0.32.5
+# Don't pin mflux past 0.17.5 here without first checking `import mlx_vlm` stays
+# crash-free — a 0.20.0 attempt transitively bumped torch and made mlx_vlm
+# segfault intermittently in the same process.
 
 # GGUF backend (optional) — simplest manual option; install.sh pins an exact build:
 brew install llama.cpp
